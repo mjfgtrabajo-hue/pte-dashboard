@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PTE Cordillera — SCADA Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body,#root{height:100%;width:100%;overflow-x:hidden}
+body{background:#060e16;font-family:'JetBrains Mono','Fira Code',monospace}
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-track{background:#0a1520}
+::-webkit-scrollbar-thumb{background:#2a3a4a;border-radius:3px}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+button{font-family:inherit}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect}=React;
+const M="'JetBrains Mono','Fira Code','Cascadia Code',monospace";
+const S={ok:{color:"#00e676",bg:"rgba(0,230,118,0.08)",label:"OK"},warn:{color:"#ffab00",bg:"rgba(255,171,0,0.08)",label:"ALERTA"},bad:{color:"#ff1744",bg:"rgba(255,23,68,0.08)",label:"FUERA"}};
+function getS(v,mn,mx){if(v>=mn&&v<=mx)return S.ok;const r=mx-mn;if(v<mn-r*0.3||v>mx+r*0.3)return S.bad;return S.warn;}
+
+function KPI({label,value,unit,min,max,rec}){
+  const s=min!=null&&max!=null?getS(value,min,max):S.ok;
+  return(
+    <div style={{background:s.bg,border:`1px solid ${s.color}22`,borderRadius:6,padding:"7px 9px",display:"flex",flexDirection:"column",gap:1}}>
+      <div style={{fontSize:9,color:"#8899aa",textTransform:"uppercase",letterSpacing:0.4}}>{label}</div>
+      <div style={{display:"flex",alignItems:"baseline",gap:3}}>
+        <span style={{fontSize:17,fontWeight:700,color:s.color,fontFamily:M}}>
+          {typeof value==="number"?(Math.abs(value)>=1000?value.toLocaleString("es-CL",{maximumFractionDigits:0}):value.toLocaleString("es-CL",{maximumFractionDigits:2})):value}
+        </span>
+        <span style={{fontSize:9,color:"#667788"}}>{unit}</span>
+      </div>
+      {rec&&<div style={{fontSize:8,color:"#556677"}}>Rec: {rec}</div>}
+      {min!=null&&<div style={{fontSize:8,color:s.color,fontWeight:600}}>{s.label}</div>}
+    </div>
+  );
+}
+
+function ST({color,children}){
+  return(<div style={{gridColumn:"1/-1",background:"#0a1a25",borderRadius:6,padding:"5px 10px",borderLeft:`3px solid ${color}`}}>
+    <span style={{fontSize:10,color,fontWeight:700,fontFamily:M}}>{children}</span>
+  </div>);
+}
+
+/* ═══════════════ CLARIFICADOR PRIMARIO ═══════════════ */
+function ClarificadorPrimario(){
+  return(
+    <div style={{display:"flex",gap:16,flexWrap:"wrap"}}>
+      <div style={{flex:"1 1 460px",minWidth:320}}>
+        <svg viewBox="0 0 560 360" style={{width:"100%",background:"#080f18",borderRadius:8,border:"1px solid #1a2a3a"}}>
+          <defs>
+            <linearGradient id="wcp" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#12283d"/><stop offset="60%" stopColor="#0d1f30"/><stop offset="100%" stopColor="#0a1822"/></linearGradient>
+            <linearGradient id="sld" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#5a3a18" stopOpacity="0.4"/><stop offset="100%" stopColor="#3a2510"/></linearGradient>
+            <clipPath id="tankClip"><rect x="70" y="50" width="380" height="195"/><polygon points="70,245 260,290 450,245"/></clipPath>
+          </defs>
+          <text x="280" y="18" textAnchor="middle" fill="#4af" fontSize="11" fontWeight="700" fontFamily={M}>CLARIFICADOR PRIMARIO — SECCIÓN TRANSVERSAL</text>
+          <rect x="70" y="50" width="380" height="195" fill="url(#wcp)" stroke="#2a4a6a" strokeWidth="2"/>
+          <polygon points="70,245 260,290 450,245" fill="url(#sld)" stroke="#2a4a6a" strokeWidth="1.5"/>
+          <ellipse cx="260" cy="278" rx="55" ry="8" fill="#6a4020" opacity="0.7"><animate attributeName="rx" values="50;60;50" dur="5s" repeatCount="indefinite"/></ellipse>
+          <ellipse cx="260" cy="270" rx="90" ry="6" fill="#5a3518" opacity="0.4"/>
+          {[0,1,2,3,4,5].map(i=>{const sx=i<3?120+i*30:330+(i-3)*30;return(
+            <circle key={`sl${i}`} r="2.5" fill="#8a6030" opacity="0.5">
+              <animate attributeName="cx" values={`${sx};${(sx+260)/2};260`} dur={`${4+i*0.7}s`} repeatCount="indefinite"/>
+              <animate attributeName="cy" values="248;268;278" dur={`${4+i*0.7}s`} repeatCount="indefinite"/>
+              <animate attributeName="opacity" values="0.6;0.4;0.1" dur={`${4+i*0.7}s`} repeatCount="indefinite"/>
+            </circle>);
+          })}
+          <rect x="238" y="50" width="44" height="72" fill="none" stroke="#5af" strokeWidth="2"/>
+          <rect x="240" y="50" width="40" height="70" fill="#0e2238" opacity="0.6"/>
+          <text x="260" y="66" textAnchor="middle" fill="#5af" fontSize="7" fontFamily={M}>FEED</text>
+          <text x="260" y="75" textAnchor="middle" fill="#5af" fontSize="7" fontFamily={M}>WELL</text>
+          <line x1="260" y1="28" x2="260" y2="50" stroke="#4af" strokeWidth="2" strokeDasharray="4 3"><animate attributeName="stroke-dashoffset" from="14" to="0" dur="0.8s" repeatCount="indefinite"/></line>
+          <text x="275" y="38" fill="#4af" fontSize="7" fontFamily={M}>INFLUENTE</text>
+          {[-1,1].map(dir=>(
+            <g key={dir}>{[0,1,2,3].map(j=>{const y0=115+j*5;const x0=260+dir*22;const xE=260+dir*(160+j*15);return(
+              <circle key={j} r="2" fill="#3a7aaa" opacity="0.3">
+                <animate attributeName="cx" values={`${x0};${(x0+xE)/2};${xE}`} dur={`${5+j}s`} repeatCount="indefinite"/>
+                <animate attributeName="cy" values={`${y0};${y0-8+j*3};${y0-15+j*5}`} dur={`${5+j}s`} repeatCount="indefinite"/>
+                <animate attributeName="opacity" values="0.5;0.3;0.05" dur={`${5+j}s`} repeatCount="indefinite"/>
+              </circle>);})}</g>
+          ))}
+          <g clipPath="url(#tankClip)">
+            {Array.from({length:14},(_,i)=>{const cx=100+((i*31)%320);const r=1.2+(i%4)*0.5;const dur=4+(i%6)*1.2;const del=(i*0.6)%4;return(
+              <circle key={`p${i}`} cx={cx} r={r} fill={i%3===0?"#9a7a5a":"#7a6a4a"} opacity="0.4">
+                <animate attributeName="cy" from={70+(i%5)*20} to="245" dur={`${dur}s`} begin={`${del}s`} repeatCount="indefinite"/>
+                <animate attributeName="opacity" values="0.5;0.35;0.1" dur={`${dur}s`} begin={`${del}s`} repeatCount="indefinite"/>
+              </circle>);
+            })}
+          </g>
+          <line x1="260" y1="230" x2="435" y2="245" stroke="#7a8a9a" strokeWidth="3" strokeLinecap="round"/>
+          {[0,1,2,3,4,5].map(i=>(<line key={`rt${i}`} x1={285+i*25} y1={232+i*2.2} x2={285+i*25} y2={242+i*2.2} stroke="#7a8a9a" strokeWidth="1.5" strokeLinecap="round"/>))}
+          <circle cx="260" cy="228" r="6" fill="#3a4a5a" stroke="#5a6a7a" strokeWidth="2"/><circle cx="260" cy="228" r="2" fill="#8a9aaa"/>
+          <line x1="260" y1="54" x2="435" y2="54" stroke="#8a7a5a" strokeWidth="2" opacity="0.6"/>
+          <rect x="415" y="48" width="35" height="12" rx="2" fill="#4a3a1a" opacity="0.5"><animate attributeName="width" values="30;38;30" dur="6s" repeatCount="indefinite"/></rect>
+          <rect x="450" y="42" width="18" height="28" fill="#2a1a0a" stroke="#5a4a3a" strokeWidth="1"/>
+          <text x="459" y="80" textAnchor="middle" fill="#6a5a3a" fontSize="6" fontFamily={M}>SCUM</text>
+          <path d="M70,50 L70,44 L450,44 L450,50" fill="none" stroke="#0af" strokeWidth="1.2"/>
+          <text x="115" y="42" fill="#0af" fontSize="6" fontFamily={M}>VERTEDERO PERIMETRAL</text>
+          <line x1="450" y1="47" x2="500" y2="47" stroke="#0cf" strokeWidth="2" strokeDasharray="5 3"><animate attributeName="stroke-dashoffset" from="16" to="0" dur="1s" repeatCount="indefinite"/></line>
+          <polygon points="500,47 492,42 492,52" fill="#0cf" opacity="0.7"/>
+          <text x="505" y="50" fill="#0cf" fontSize="7" fontFamily={M}>EFLUENTE</text>
+          <line x1="260" y1="290" x2="260" y2="325" stroke="#8a5a2a" strokeWidth="2.5"/>
+          <polygon points="260,325 254,317 266,317" fill="#8a5a2a"/>
+          <text x="260" y="340" textAnchor="middle" fill="#8a5a2a" fontSize="7" fontFamily={M}>PURGA LODOS → DESHIDRATACIÓN</text>
+          <rect x="476" y="120" width="76" height="76" rx="4" fill="#060e16" stroke="#1a2a3a" strokeWidth="1"/>
+          <text x="514" y="133" textAnchor="middle" fill="#556677" fontSize="6" fontFamily={M}>VISTA PLANTA</text>
+          <circle cx="514" cy="165" r="28" fill="none" stroke="#2a4a6a" strokeWidth="1"/>
+          <circle cx="514" cy="165" r="3" fill="#5a6a7a"/>
+          <line x1="514" y1="165" x2="540" y2="158" stroke="#8a9aaa" strokeWidth="1.5">
+            <animateTransform attributeName="transform" type="rotate" from="0 514 165" to="360 514 165" dur="20s" repeatCount="indefinite"/>
+          </line>
+          <circle cx="514" cy="165" r="8" fill="none" stroke="#5af" strokeWidth="0.8"/>
+          <text x="260" y="310" textAnchor="middle" fill="#445566" fontSize="8" fontFamily={M}>⌀ 32 m | V = 4.423 m³ | H = 5,5 m</text>
+        </svg>
+      </div>
+      <div style={{flex:"1 1 290px",display:"grid",gridTemplateColumns:"1fr 1fr",gap:7,alignContent:"start"}}>
+        <ST color="#4af">PARÁMETROS OPERACIONALES</ST>
+        <KPI label="Caudal Entrada" value={18173} unit="m³/d"/>
+        <KPI label="Caudal Salida" value={11631} unit="m³/d"/>
+        <KPI label="TRH" value={5.84} unit="h" min={1} max={2.5} rec="1 – 2,5 h"/>
+        <KPI label="SOR" value={22.6} unit="m³/m²·d" min={30} max={50} rec="30 – 50"/>
+        <KPI label="SLR" value={180.8} unit="kg/m²·d"/>
+        <KPI label="Reynolds" value={4517} unit=""/>
+        <ST color="#0c6">EFICIENCIAS DE REMOCIÓN</ST>
+        <KPI label="Rem. SST" value={84.4} unit="%" min={60} max={90} rec="60 – 90%"/>
+        <KPI label="Rem. DBO" value={53.1} unit="%" min={25} max={40} rec="25 – 40%"/>
+        <KPI label="SST entrada" value={8000} unit="mg/L"/>
+        <KPI label="SST salida" value={1250} unit="mg/L"/>
+        <KPI label="DBO entrada" value={1776} unit="mg/L"/>
+        <KPI label="DBO salida" value={832.5} unit="mg/L"/>
+        <ST color="#fa0">PRODUCCIÓN DE LODOS</ST>
+        <KPI label="Carga Sólidos" value={130846} unit="kg SST/d"/>
+        <KPI label="Q Lodos" value={6542} unit="m³/d"/>
+        <KPI label="Conc. Sólidos" value={2} unit="%" min={2} max={6} rec="2 – 6%"/>
+        <KPI label="% Ocup. Deshid." value={68.9} unit="%"/>
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════ MBBR ═══════════════ */
+function MBBR(){
+  const[stage,setStage]=useState(1);
+  const d=stage===1
+    ?{dboIn:832.5,dboOut:532.8,ntkIn:41.6,ntkOut:26.6,sarf:22,cov:3.52,od:2,qair:10157,rem:36}
+    :{dboIn:532.8,dboOut:373.0,ntkIn:26.6,ntkOut:18.6,sarf:12,cov:2.25,od:3,qair:6943,rem:30};
+  return(
+    <div style={{display:"flex",flexDirection:"column",gap:10}}>
+      <div style={{display:"flex",gap:6}}>
+        {[1,2].map(s=>(<button key={s} onClick={()=>setStage(s)} style={{padding:"6px 16px",borderRadius:4,border:`1px solid ${stage===s?"#0af":"#1a2a3a"}`,background:stage===s?"rgba(0,170,255,0.1)":"transparent",color:stage===s?"#0af":"#556",cursor:"pointer",fontSize:11,fontWeight:600}}>MBBR ETAPA {s}</button>))}
+      </div>
+      <div style={{display:"flex",gap:16,flexWrap:"wrap"}}>
+        <div style={{flex:"1 1 460px",minWidth:320}}>
+          <svg viewBox="0 0 560 280" style={{width:"100%",background:"#080f18",borderRadius:8,border:"1px solid #1a2a3a"}}>
+            <defs><linearGradient id="wm" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#13304a"/><stop offset="100%" stopColor="#0b2035"/></linearGradient></defs>
+            <text x="280" y="18" textAnchor="middle" fill="#0af" fontSize="11" fontWeight="700" fontFamily={M}>MBBR ETAPA {stage} — REACTOR LECHO MÓVIL</text>
+            <rect x="60" y="35" width="400" height="195" rx="3" fill="url(#wm)" stroke="#2a4a6a" strokeWidth="2"/>
+            {Array.from({length:18},(_,i)=>(<ellipse key={i} cx={82+i*22} cy="226" rx="5" ry="2" fill="#0a2a40" stroke="#1a4a6a" strokeWidth="0.8"/>))}
+            <text x="260" y="242" textAnchor="middle" fill="#1a4a6a" fontSize="7" fontFamily={M}>DIFUSORES BURBUJA GRUESA</text>
+            {Array.from({length:25},(_,i)=>{const cx=75+(i*16.3)%375;const r=1+Math.random()*2;const dur=2+(i%5)*0.5;const del=(i*0.3)%3;const drift=(i%2===0?1:-1)*(3+i%4);return(
+              <circle key={i} cx={cx} r={r} fill="#0af" opacity="0.25">
+                <animate attributeName="cy" from="222" to={45+i%3*5} dur={`${dur}s`} begin={`${del}s`} repeatCount="indefinite"/>
+                <animate attributeName="cx" values={`${cx};${cx+drift};${cx-drift*0.5};${cx}`} dur={`${dur*1.3}s`} begin={`${del}s`} repeatCount="indefinite"/>
+                <animate attributeName="opacity" values="0.35;0.5;0.15" dur={`${dur}s`} begin={`${del}s`} repeatCount="indefinite"/>
+                <animate attributeName="r" values={`${r};${r*1.4};${r*0.5}`} dur={`${dur}s`} begin={`${del}s`} repeatCount="indefinite"/>
+              </circle>);
+            })}
+            {Array.from({length:22},(_,i)=>{const bx=80+(i%7)*52;const by=55+Math.floor(i/7)*45;const dur=3.5+(i%6)*0.6;const dx=8+(i%3)*5;const dy=10+(i%4)*4;return(
+              <g key={i} opacity="0.75">
+                <rect width="14" height="9" rx="3" fill="#1a5a35" stroke="#3a9a5a" strokeWidth="0.8">
+                  <animate attributeName="x" values={`${bx};${bx+dx};${bx-dx*0.6};${bx+dx*0.3};${bx}`} dur={`${dur}s`} repeatCount="indefinite"/>
+                  <animate attributeName="y" values={`${by};${by-dy};${by+dy*0.5};${by-dy*0.7};${by}`} dur={`${dur*0.85}s`} repeatCount="indefinite"/>
+                  <animateTransform attributeName="transform" type="rotate" values={`0 ${bx+7} ${by+4};${15-i%30} ${bx+7} ${by+4};${-(10-i%20)} ${bx+7} ${by+4};0 ${bx+7} ${by+4}`} dur={`${dur*1.2}s`} repeatCount="indefinite"/>
+                </rect>
+                <rect width="16" height="11" rx="4" fill="none" stroke="#6fcf8a" strokeWidth="0.5" opacity="0.35">
+                  <animate attributeName="x" values={`${bx-1};${bx+dx-1};${bx-dx*0.6-1};${bx+dx*0.3-1};${bx-1}`} dur={`${dur}s`} repeatCount="indefinite"/>
+                  <animate attributeName="y" values={`${by-1};${by-dy-1};${by+dy*0.5-1};${by-dy*0.7-1};${by-1}`} dur={`${dur*0.85}s`} repeatCount="indefinite"/>
+                </rect>
+              </g>);
+            })}
+            {Array.from({length:12},(_,i)=>(<line key={i} x1="432" y1={42+i*15} x2="432" y2={48+i*15} stroke="#5a7a8a" strokeWidth="2" strokeLinecap="round"/>))}
+            <text x="445" y="135" fill="#5a7a8a" fontSize="7" fontFamily={M} transform="rotate(90 445 135)">REJILLA</text>
+            <line x1="15" y1="110" x2="58" y2="110" stroke="#3a7aaa" strokeWidth="2.5" strokeDasharray="6 3"><animate attributeName="stroke-dashoffset" from="18" to="0" dur="0.8s" repeatCount="indefinite"/></line>
+            <polygon points="58,110 50,105 50,115" fill="#3a7aaa"/>
+            <text x="8" y="102" fill="#3a7aaa" fontSize="7" fontFamily={M}>ENTRADA</text>
+            <line x1="462" y1="80" x2="505" y2="80" stroke="#0cf" strokeWidth="2.5" strokeDasharray="6 3"><animate attributeName="stroke-dashoffset" from="18" to="0" dur="0.8s" repeatCount="indefinite"/></line>
+            <polygon points="505,80 497,75 497,85" fill="#0cf"/>
+            <text x="508" y="77" fill="#0cf" fontSize="7" fontFamily={M}>SALIDA</text>
+            <rect x="80" y="254" width="10" height="6" rx="2" fill="#1a5a35" stroke="#3a9a5a" strokeWidth="0.6"/>
+            <text x="95" y="260" fill="#556" fontSize="7" fontFamily={M}>Carrier K5 con biopelícula</text>
+            <text x="280" y="270" textAnchor="middle" fill="#445566" fontSize="8" fontFamily={M}>V = 2.750 m³ | Hu = 8 m | ⌀ = 21 m | A.esp = 900 m²/m³</text>
+          </svg>
+        </div>
+        <div style={{flex:"1 1 280px",display:"grid",gridTemplateColumns:"1fr 1fr",gap:7,alignContent:"start"}}>
+          <ST color="#0af">PARÁMETROS — ETAPA {stage}</ST>
+          <KPI label="Q" value={484.6} unit="m³/h"/><KPI label="TRH" value={5.67} unit="h" min={1.5} max={6} rec="1,5 – 6 h"/>
+          <KPI label="SARF" value={d.sarf} unit="gDBO/m²·d" min={5} max={20} rec="5 – 20"/>
+          <KPI label="COV" value={d.cov} unit="kgDBO/m³·d" min={1.5} max={6} rec="1,5 – 6"/>
+          <KPI label="OD" value={d.od} unit="mg/L" min={2} max={3} rec="2 – 3"/>
+          <KPI label="Qaire" value={d.qair} unit="Nm³/h"/>
+          <ST color="#0c6">REMOCIÓN</ST>
+          <KPI label="DBO Entrada" value={d.dboIn} unit="mg/L"/><KPI label="DBO Salida" value={d.dboOut} unit="mg/L"/>
+          <KPI label="% Rem. DBO" value={d.rem} unit="%"/>
+          <KPI label="NTK Entrada" value={d.ntkIn} unit="mg/L"/><KPI label="NTK Salida" value={d.ntkOut} unit="mg/L"/>
+          <KPI label="Vol. Carriers" value={275} unit="m³"/><KPI label="Filling Ratio" value={6.4} unit="%"/>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════ AST ═══════════════ */
+function AST(){
+  return(
+    <div style={{display:"flex",gap:16,flexWrap:"wrap"}}>
+      <div style={{flex:"1 1 480px",minWidth:340}}>
+        <svg viewBox="0 0 600 310" style={{width:"100%",background:"#080f18",borderRadius:8,border:"1px solid #1a2a3a"}}>
+          <defs>
+            <linearGradient id="wa" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#132d48"/><stop offset="100%" stopColor="#0b2038"/></linearGradient>
+            <linearGradient id="wc2" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#10202e"/><stop offset="100%" stopColor="#0a1520"/></linearGradient>
+          </defs>
+          <text x="300" y="18" textAnchor="middle" fill="#0af" fontSize="11" fontWeight="700" fontFamily={M}>LODOS ACTIVADOS CONVENCIONAL — T. AIREACIÓN + CLAR. 2°</text>
+          <rect x="30" y="42" width="280" height="168" rx="3" fill="url(#wa)" stroke="#2a4a6a" strokeWidth="2"/>
+          <text x="170" y="60" textAnchor="middle" fill="#4a8aca" fontSize="9" fontWeight="700" fontFamily={M}>TANQUE DE AIREACIÓN</text>
+          <text x="170" y="72" textAnchor="middle" fill="#334a5a" fontSize="7" fontFamily={M}>V = 12.500 m³ | Hu = 8 m</text>
+          {Array.from({length:14},(_,i)=>(<ellipse key={i} cx={50+i*19} cy="206" rx="4" ry="1.5" fill="#0a2a40" stroke="#1a4a6a" strokeWidth="0.7"/>))}
+          {Array.from({length:30},(_,i)=>{const cx=42+(i*9.2)%260;const r=0.8+Math.random()*1.2;const dur=2.5+(i%5)*0.4;const del=(i*0.25)%3;const drift=(i%2===0?1:-1)*(2+i%3);return(
+            <circle key={i} r={r} fill="#4aafff" opacity="0.2">
+              <animate attributeName="cy" from="204" to={50+i%4*4} dur={`${dur}s`} begin={`${del}s`} repeatCount="indefinite"/>
+              <animate attributeName="cx" values={`${cx};${cx+drift};${cx}`} dur={`${dur*1.5}s`} begin={`${del}s`} repeatCount="indefinite"/>
+              <animate attributeName="opacity" values="0.3;0.45;0.08" dur={`${dur}s`} begin={`${del}s`} repeatCount="indefinite"/>
+            </circle>);
+          })}
+          {Array.from({length:10},(_,i)=>{const cx=60+(i*27)%240;const cy=90+(i*19)%100;const dur=5+(i%4)*1.5;return(
+            <circle key={i} cx={cx} cy={cy} r="3" fill="#5a7a4a" opacity="0.2">
+              <animate attributeName="cx" values={`${cx};${cx+15};${cx-10};${cx}`} dur={`${dur}s`} repeatCount="indefinite"/>
+              <animate attributeName="cy" values={`${cy};${cy-12};${cy+8};${cy}`} dur={`${dur*0.7}s`} repeatCount="indefinite"/>
+            </circle>);
+          })}
+          <rect x="355" y="42" width="210" height="168" rx="3" fill="url(#wc2)" stroke="#2a4a5a" strokeWidth="2"/>
+          <text x="460" y="58" textAnchor="middle" fill="#6a8a9a" fontSize="9" fontWeight="700" fontFamily={M}>CLARIFICADOR SECUNDARIO</text>
+          <text x="460" y="70" textAnchor="middle" fill="#334455" fontSize="7" fontFamily={M}>⌀ 56 m</text>
+          <polygon points="360,185 460,205 560,185" fill="#3a2515" opacity="0.35"/>
+          <ellipse cx="460" cy="198" rx="45" ry="5" fill="#5a3518" opacity="0.3"><animate attributeName="ry" values="4;6;4" dur="5s" repeatCount="indefinite"/></ellipse>
+          {[0,1,2,3,4,5].map(i=>(<circle key={i} cx={380+i*30} r={1.2+i%2*0.5} fill="#6a5a3a" opacity="0.3"><animate attributeName="cy" from={80+i*8} to="185" dur={`${5+i*0.8}s`} repeatCount="indefinite"/><animate attributeName="opacity" values="0.4;0.2;0.05" dur={`${5+i*0.8}s`} repeatCount="indefinite"/></circle>))}
+          <path d="M355,42 L355,38 L565,38 L565,42" fill="none" stroke="#0cf" strokeWidth="1"/>
+          <line x1="0" y1="110" x2="28" y2="110" stroke="#3a6a9a" strokeWidth="2.5" strokeDasharray="6 3"><animate attributeName="stroke-dashoffset" from="18" to="0" dur="0.8s" repeatCount="indefinite"/></line>
+          <polygon points="28,110 20,105 20,115" fill="#3a6a9a"/>
+          <text x="3" y="100" fill="#3a6a9a" fontSize="7" fontFamily={M}>Q ENTRADA</text>
+          <line x1="312" y1="115" x2="353" y2="115" stroke="#4a8aca" strokeWidth="2" strokeDasharray="5 3"><animate attributeName="stroke-dashoffset" from="16" to="0" dur="0.8s" repeatCount="indefinite"/></line>
+          <polygon points="353,115 345,110 345,120" fill="#4a8aca"/>
+          <line x1="567" y1="52" x2="596" y2="52" stroke="#0cf" strokeWidth="2.5" strokeDasharray="6 3"><animate attributeName="stroke-dashoffset" from="18" to="0" dur="0.8s" repeatCount="indefinite"/></line>
+          <polygon points="596,52 588,47 588,57" fill="#0cf"/>
+          <text x="570" y="44" fill="#0cf" fontSize="7" fontFamily={M}>EFLUENTE</text>
+          <path d="M 460,210 C 460,252 460,252 460,252 L 55,252 C 55,252 55,212 55,212" fill="none" stroke="#aa6a3a" strokeWidth="2" strokeDasharray="6 3"><animate attributeName="stroke-dashoffset" from="18" to="0" dur="1.5s" repeatCount="indefinite"/></path>
+          <polygon points="55,212 50,220 60,220" fill="#aa6a3a"/>
+          <text x="260" y="266" textAnchor="middle" fill="#aa6a3a" fontSize="7" fontFamily={M}>RAS (R = 0,8) — Q = 9.305 m³/d — SST = 3.687 mg/L</text>
+          <line x1="460" y1="252" x2="460" y2="286" stroke="#8a4a2a" strokeWidth="2"/>
+          <polygon points="460,286 455,278 465,278" fill="#8a4a2a"/>
+          <text x="460" y="300" textAnchor="middle" fill="#8a4a2a" fontSize="7" fontFamily={M}>WAS = 1.585 m³/d (Qex)</text>
+        </svg>
+      </div>
+      <div style={{flex:"1 1 280px",display:"grid",gridTemplateColumns:"1fr 1fr",gap:7,alignContent:"start"}}>
+        <ST color="#4af">TANQUE DE AIREACIÓN</ST>
+        <KPI label="TRH" value={25.8} unit="h" min={6} max={8} rec="6 – 8 h (conv.)"/>
+        <KPI label="SRT" value={11} unit="d" min={4} max={10} rec="4 – 10 d"/>
+        <KPI label="MLSS" value={1639} unit="mg/L" min={2000} max={4000} rec="2.000 – 4.000"/>
+        <KPI label="MLVSS" value={1147} unit="mg/L"/>
+        <KPI label="F/M" value={0.30} unit="kgDBO/kgSSV·d" min={0.3} max={0.8} rec="0,3 – 0,8"/>
+        <KPI label="COV (DBO)" value={0.35} unit="kg/m³·d"/>
+        <KPI label="OD" value={3} unit="mg/L" min={1.5} max={2} rec="1,5 – 2,0"/>
+        <KPI label="Qaire" value={2714} unit="Nm³/h"/>
+        <ST color="#0c6">EFICIENCIA</ST>
+        <KPI label="DBO Entrada" value={373} unit="mg/L"/><KPI label="DBO Salida" value={300} unit="mg/L"/>
+        <KPI label="Eficiencia DBO" value={19.6} unit="%"/><KPI label="SST Salida" value={200} unit="mg/L"/>
+        <ST color="#6a8a9a">CLAR. SECUNDARIO</ST>
+        <KPI label="SOR" value={4.72} unit="m³/m²·d" min={16} max={32} rec="16 – 32"/>
+        <KPI label="SLR" value={13.9} unit="kgSST/m²·d" min={96} max={144} rec="96 – 144"/>
+        <KPI label="AOR" value={3169} unit="kgO₂/d"/><KPI label="Gen. Lodo" value={5844} unit="kgSST/d"/>
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════ IFAS ═══════════════ */
+function IFAS(){
+  return(
+    <div style={{display:"flex",gap:16,flexWrap:"wrap"}}>
+      <div style={{flex:"1 1 480px",minWidth:340}}>
+        <svg viewBox="0 0 620 310" style={{width:"100%",background:"#080f18",borderRadius:8,border:"1px solid #1a2a3a"}}>
+          <defs><linearGradient id="wif" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#132d42"/><stop offset="100%" stopColor="#0b2030"/></linearGradient></defs>
+          <text x="310" y="18" textAnchor="middle" fill="#0af" fontSize="11" fontWeight="700" fontFamily={M}>IFAS — MBBR₁ + MBBR₂ + AST CON MEDIA FIJA</text>
+          {/* MBBR1 */}
+          <rect x="20" y="40" width="95" height="150" rx="3" fill="url(#wif)" stroke="#2a5a4a" strokeWidth="1.5"/>
+          <text x="67" y="56" textAnchor="middle" fill="#3a9a6a" fontSize="8" fontWeight="700" fontFamily={M}>MBBR 1</text>
+          {Array.from({length:8},(_,i)=>{const bx=32+(i%3)*25,by=68+Math.floor(i/3)*32;return(
+            <rect key={i} x={bx} y={by} width="11" height="7" rx="2" fill="#1a4a30" stroke="#3a8a5a" strokeWidth="0.7" opacity="0.7">
+              <animate attributeName="y" values={`${by};${by-8};${by+5};${by}`} dur={`${2.8+i*0.3}s`} repeatCount="indefinite"/>
+              <animate attributeName="x" values={`${bx};${bx+4};${bx-3};${bx}`} dur={`${3.2+i*0.3}s`} repeatCount="indefinite"/>
+            </rect>);})}
+          {Array.from({length:8},(_,i)=>(<circle key={i} r={0.8+i%2*0.5} fill="#0af" opacity="0.2"><animate attributeName="cy" from="185" to={50+i%3*5} dur={`${2+i*0.3}s`} begin={`${i*0.2}s`} repeatCount="indefinite"/><animate attributeName="cx" from={30+i*9} to={33+i*9} dur={`${2+i*0.3}s`} begin={`${i*0.2}s`} repeatCount="indefinite"/></circle>))}
+          {/* MBBR2 */}
+          <rect x="125" y="40" width="95" height="150" rx="3" fill="url(#wif)" stroke="#2a5a4a" strokeWidth="1.5"/>
+          <text x="172" y="56" textAnchor="middle" fill="#3a9a6a" fontSize="8" fontWeight="700" fontFamily={M}>MBBR 2</text>
+          {Array.from({length:8},(_,i)=>{const bx=137+(i%3)*25,by=68+Math.floor(i/3)*32;return(
+            <rect key={i} x={bx} y={by} width="11" height="7" rx="2" fill="#1a4a30" stroke="#3a8a5a" strokeWidth="0.7" opacity="0.7">
+              <animate attributeName="y" values={`${by};${by-7};${by+6};${by}`} dur={`${3+i*0.2}s`} repeatCount="indefinite"/>
+              <animate attributeName="x" values={`${bx};${bx+5};${bx-2};${bx}`} dur={`${3.5+i*0.2}s`} repeatCount="indefinite"/>
+            </rect>);})}
+          {Array.from({length:8},(_,i)=>(<circle key={i} r={0.8+i%2*0.5} fill="#0af" opacity="0.2"><animate attributeName="cy" from="185" to={50+i%3*5} dur={`${2.2+i*0.3}s`} begin={`${i*0.2}s`} repeatCount="indefinite"/><animate attributeName="cx" from={135+i*9} to={138+i*9} dur={`${2.2+i*0.3}s`} begin={`${i*0.2}s`} repeatCount="indefinite"/></circle>))}
+          {/* AST + fixed media */}
+          <rect x="230" y="40" width="170" height="150" rx="3" fill="url(#wif)" stroke="#2a4a6a" strokeWidth="2"/>
+          <text x="315" y="56" textAnchor="middle" fill="#5a9aca" fontSize="8" fontWeight="700" fontFamily={M}>AST + MEDIA FIJA</text>
+          {Array.from({length:12},(_,i)=>(<g key={i}><line x1={245+i*12} y1="64" x2={245+i*12} y2="183" stroke="#4aaa7a" strokeWidth="1" opacity="0.3"/>{[0,1,2,3,4].map(j=>(<circle key={j} cx={245+i*12} cy={75+j*25} r="2.5" fill="#3a8a5a" opacity="0.15"/>))}</g>))}
+          {Array.from({length:15},(_,i)=>{const cx=240+(i*11.3)%155;return(<circle key={i} r={0.7+i%2*0.4} fill="#4aafff" opacity="0.2"><animate attributeName="cy" from="186" to={48+i%4*3} dur={`${2.5+i%5*0.3}s`} begin={`${i*0.2}s`} repeatCount="indefinite"/><animate attributeName="cx" values={`${cx};${cx+(i%2?3:-3)};${cx}`} dur={`${3+i%4*0.4}s`} begin={`${i*0.2}s`} repeatCount="indefinite"/></circle>);})}
+          {/* Clarifier */}
+          <rect x="420" y="40" width="160" height="150" rx="3" fill="#0e1820" stroke="#2a4a5a" strokeWidth="2"/>
+          <text x="500" y="56" textAnchor="middle" fill="#6a8a9a" fontSize="8" fontWeight="700" fontFamily={M}>CLAR. 2°</text>
+          <polygon points="425,168 500,188 575,168" fill="#3a2515" opacity="0.3"/>
+          {[0,1,2,3].map(i=>(<circle key={i} cx={440+i*32} r="1.2" fill="#6a5a3a" opacity="0.25"><animate attributeName="cy" from={75+i*8} to="170" dur={`${5+i}s`} repeatCount="indefinite"/></circle>))}
+          {/* Flows */}
+          <line x1="0" y1="100" x2="18" y2="100" stroke="#3a6a9a" strokeWidth="2" strokeDasharray="5 3"><animate attributeName="stroke-dashoffset" from="16" to="0" dur="0.8s" repeatCount="indefinite"/></line>
+          <polygon points="18,100 12,96 12,104" fill="#3a6a9a"/>
+          {[[117,123],[222,228],[402,418]].map(([a,b],i)=>(<g key={i}><line x1={a} y1="115" x2={b} y2="115" stroke="#4a8a6a" strokeWidth="1.5" strokeDasharray="4 2"><animate attributeName="stroke-dashoffset" from="12" to="0" dur="0.7s" repeatCount="indefinite"/></line><polygon points={`${b},115 ${b-5},112 ${b-5},118`} fill="#4a8a6a"/></g>))}
+          <line x1="582" y1="55" x2="616" y2="55" stroke="#0fc" strokeWidth="2.5" strokeDasharray="6 3"><animate attributeName="stroke-dashoffset" from="18" to="0" dur="0.8s" repeatCount="indefinite"/></line>
+          <polygon points="616,55 608,50 608,60" fill="#0fc"/><text x="585" y="48" fill="#0fc" fontSize="7" fontFamily={M}>SALIDA</text>
+          <path d="M 500,192 L 500,240 L 38,240 L 38,192" fill="none" stroke="#aa6a3a" strokeWidth="1.5" strokeDasharray="6 3"><animate attributeName="stroke-dashoffset" from="18" to="0" dur="1.5s" repeatCount="indefinite"/></path>
+          <polygon points="38,192 33,200 43,200" fill="#aa6a3a"/>
+          <text x="270" y="253" textAnchor="middle" fill="#aa6a3a" fontSize="7" fontFamily={M}>RAS (R = 0,8) — SST = 6.561 mg/L</text>
+          <line x1="500" y1="240" x2="500" y2="276" stroke="#8a4a2a" strokeWidth="1.5"/><polygon points="500,276 496,268 504,268" fill="#8a4a2a"/>
+          <text x="500" y="290" textAnchor="middle" fill="#8a4a2a" fontSize="7" fontFamily={M}>WAS = 1.343 m³/d</text>
+          <text x="225" y="200" textAnchor="middle" fill="#334455" fontSize="7" fontFamily={M}>V total = 18.000 m³ (2750+2750+12500)</text>
+        </svg>
+      </div>
+      <div style={{flex:"1 1 280px",display:"grid",gridTemplateColumns:"1fr 1fr",gap:7,alignContent:"start"}}>
+        <ST color="#0fc">REACTOR INTEGRADO</ST>
+        <KPI label="TRH" value={37.1} unit="h" min={3.5} max={6} rec="3,5 – 6 h (IFAS)"/>
+        <KPI label="SRT" value={11} unit="d"/><KPI label="MLSS" value={3246} unit="mg/L" min={2000} max={4000} rec="2.000 – 4.000"/>
+        <KPI label="F/M" value={0.19} unit="kgDBO/kgSSV·d"/><KPI label="COV" value={0.54} unit="kg/m³·d" min={1.5} max={3} rec="1,5 – 3"/>
+        <KPI label="OD" value={3} unit="mg/L" min={4} max={6} rec="4 – 6 (IFAS)"/>
+        <ST color="#0c6">EFICIENCIA GLOBAL</ST>
+        <KPI label="DBO Entrada" value={832.5} unit="mg/L"/><KPI label="DBO Salida" value={20} unit="mg/L"/>
+        <KPI label="Eficiencia DBO" value={97.6} unit="%"/><KPI label="SST Salida" value={30} unit="mg/L"/>
+        <ST color="#fa0">BIOMASA ADHERIDA</ST>
+        <KPI label="Área Esp." value={900} unit="m²/m³"/><KPI label="Vol. Carriers" value={550} unit="m³"/>
+        <KPI label="SST Adheridos" value={12} unit="g/m²" min={6} max={12} rec="6 – 12"/>
+        <KPI label="Qaire" value={11387} unit="Nm³/h"/><KPI label="AOR" value={13299} unit="kgO₂/d"/>
+        <KPI label="Gen. Lodo" value={8810} unit="kgSST/d"/>
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════ DESINFECCIÓN ═══════════════ */
+function Desinfeccion(){
+  return(
+    <div style={{display:"flex",gap:16,flexWrap:"wrap"}}>
+      <div style={{flex:"1 1 480px",minWidth:340}}>
+        <svg viewBox="0 0 580 330" style={{width:"100%",background:"#080f18",borderRadius:8,border:"1px solid #1a2a3a"}}>
+          <defs><linearGradient id="clg" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor="#2a5a3a"/><stop offset="100%" stopColor="#1a3a4a"/></linearGradient></defs>
+          <text x="290" y="18" textAnchor="middle" fill="#0af" fontSize="11" fontWeight="700" fontFamily={M}>DESINFECCIÓN POR CLORACIÓN — CÁMARA BAFFLED</text>
+          <rect x="40" y="35" width="480" height="230" rx="4" fill="#0a151e" stroke="#2a4a5a" strokeWidth="2"/>
+          <rect x="140" y="35" width="5" height="175" fill="#3a5a6a" rx="1"/>
+          <rect x="240" y="90" width="5" height="175" fill="#3a5a6a" rx="1"/>
+          <rect x="340" y="35" width="5" height="175" fill="#3a5a6a" rx="1"/>
+          <rect x="440" y="90" width="5" height="175" fill="#3a5a6a" rx="1"/>
+          <rect x="45" y="40" width="93" height="220" rx="2" fill="#0d2028" opacity="0.5"/>
+          <rect x="147" y="40" width="91" height="220" rx="2" fill="#0d2028" opacity="0.4"/>
+          <rect x="247" y="40" width="91" height="220" rx="2" fill="#0d2028" opacity="0.35"/>
+          <rect x="347" y="40" width="91" height="220" rx="2" fill="#0d2028" opacity="0.3"/>
+          <rect x="447" y="40" width="68" height="220" rx="2" fill="#0d2028" opacity="0.25"/>
+          {/* Natural curved flow path */}
+          <path d="M 55,90 C 75,88 100,92 90,145 C 82,190 90,220 90,235 C 90,252 110,256 140,250 C 165,246 185,240 190,190 C 193,140 188,90 190,65 C 192,48 210,42 240,50 C 262,56 282,62 290,110 C 296,160 290,210 290,240 C 290,255 310,260 340,252 C 362,246 380,240 388,190 C 392,140 387,90 390,65 C 392,48 410,42 440,50 C 460,56 475,65 480,110 C 485,160 480,190 480,210" fill="none" stroke="#2aaa6a" strokeWidth="5" opacity="0.15"/>
+          {Array.from({length:14},(_,i)=>{const dur=12+(i%4)*2;const del=i*1.1;const r=2+i%3;return(
+            <circle key={i} r={r} fill="#2aaa6a" opacity="0.3">
+              <animateMotion dur={`${dur}s`} begin={`${del}s`} repeatCount="indefinite" path="M 55,90 C 75,88 100,92 90,145 C 82,190 90,220 90,235 C 90,252 110,256 140,250 C 165,246 185,240 190,190 C 193,140 188,90 190,65 C 192,48 210,42 240,50 C 262,56 282,62 290,110 C 296,160 290,210 290,240 C 290,255 310,260 340,252 C 362,246 380,240 388,190 C 392,140 387,90 390,65 C 392,48 410,42 440,50 C 460,56 475,65 480,110 C 485,160 480,190 480,210"/>
+              <animate attributeName="opacity" values="0.4;0.25;0.1;0.35" dur={`${dur}s`} begin={`${del}s`} repeatCount="indefinite"/>
+            </circle>);
+          })}
+          {/* Cl2 dosing */}
+          <circle cx="55" cy="55" r="10" fill="#2a7a3a" stroke="#4aca5a" strokeWidth="1.5"><animate attributeName="r" values="9;11;9" dur="2.5s" repeatCount="indefinite"/></circle>
+          <text x="55" y="58" textAnchor="middle" fill="#fff" fontSize="8" fontWeight="700" fontFamily={M}>Cl₂</text>
+          <line x1="55" y1="65" x2="55" y2="85" stroke="#4aca5a" strokeWidth="1.5" strokeDasharray="2 2"><animate attributeName="stroke-dashoffset" from="8" to="0" dur="0.4s" repeatCount="indefinite"/></line>
+          {[0,1,2,3,4].map(i=>(<circle key={i} r="1.5" fill="#5ada6a" opacity="0.3"><animate attributeName="cx" values={`55;${48+i*5};${60-i*3};55`} dur={`${1.5+i*0.3}s`} repeatCount="indefinite"/><animate attributeName="cy" values={`85;${95+i*8};${105+i*10};120`} dur={`${2+i*0.4}s`} repeatCount="indefinite"/><animate attributeName="opacity" values="0.5;0.2;0" dur={`${2+i*0.4}s`} repeatCount="indefinite"/></circle>))}
+          {/* Direction arrows */}
+          <polygon points="90,130 86,122 94,122" fill="#2a8a5a" opacity="0.3"/>
+          <polygon points="90,180 86,172 94,172" fill="#2a8a5a" opacity="0.25"/>
+          <polygon points="190,170 186,178 194,178" fill="#2a8a5a" opacity="0.25"/>
+          <polygon points="190,110 186,118 194,118" fill="#2a8a5a" opacity="0.2"/>
+          <polygon points="290,130 286,122 294,122" fill="#2a7a5a" opacity="0.2"/>
+          <polygon points="290,190 286,182 294,182" fill="#2a7a5a" opacity="0.18"/>
+          <polygon points="390,170 386,178 394,178" fill="#2a7a5a" opacity="0.18"/>
+          <polygon points="480,130 476,122 484,122" fill="#2a6a4a" opacity="0.15"/>
+          {/* In/Out */}
+          <line x1="0" y1="90" x2="38" y2="90" stroke="#3a8a6a" strokeWidth="2.5" strokeDasharray="6 3"><animate attributeName="stroke-dashoffset" from="18" to="0" dur="0.8s" repeatCount="indefinite"/></line>
+          <polygon points="38,90 30,85 30,95" fill="#3a8a6a"/>
+          <text x="3" y="82" fill="#3a8a6a" fontSize="7" fontFamily={M}>ENTRADA</text>
+          <line x1="480" y1="255" x2="480" y2="268" stroke="#2aea8a" strokeWidth="2"/>
+          <line x1="480" y1="268" x2="548" y2="268" stroke="#2aea8a" strokeWidth="2.5" strokeDasharray="6 3"><animate attributeName="stroke-dashoffset" from="18" to="0" dur="0.8s" repeatCount="indefinite"/></line>
+          <polygon points="548,268 540,263 540,273" fill="#2aea8a"/>
+          <text x="525" y="260" fill="#2aea8a" fontSize="7" fontFamily={M}>DESCARGA</text>
+          <rect x="50" y="290" width="460" height="7" rx="3" fill="url(#clg)" opacity="0.6"/>
+          <text x="50" y="308" fill="#4a9a5a" fontSize="7" fontFamily={M}>C₀ = 0,755 mg/L</text>
+          <text x="510" y="308" textAnchor="end" fill="#2a6a4a" fontSize="7" fontFamily={M}>Cres = 0,43 mg/L</text>
+          <text x="290" y="322" textAnchor="middle" fill="#445566" fontSize="7" fontFamily={M}>V = 306 m³ | Baffle = 0,7 | T₁₀ = 30 min | kc(T) = 1,126 h⁻¹</text>
+        </svg>
+      </div>
+      <div style={{flex:"1 1 260px",display:"grid",gridTemplateColumns:"1fr 1fr",gap:7,alignContent:"start"}}>
+        <ST color="#4aaa3a">CÁMARA DE CONTACTO</ST>
+        <KPI label="Q Entrada" value={10288} unit="m³/d"/><KPI label="Q" value={428.7} unit="m³/h"/>
+        <KPI label="T₁₀" value={30} unit="min"/><KPI label="TRH ideal" value={42.9} unit="min"/>
+        <KPI label="Factor Baffle" value={0.7} unit=""/><KPI label="V útil" value={306.2} unit="m³"/>
+        <ST color="#6aca5a">DOSIFICACIÓN</ST>
+        <KPI label="Dosis Requerida" value={6.76} unit="mg/L"/><KPI label="Demanda (D₀)" value={6} unit="mg/L"/>
+        <KPI label="C₀ (inicio)" value={0.755} unit="mg/L"/><KPI label="Cloro Residual" value={0.43} unit="mg/L"/>
+        <KPI label="kc(T)" value={1.126} unit="h⁻¹"/><KPI label="Temperatura" value={32} unit="°C"/>
+        <ST color="#fa0">CONSUMO</ST>
+        <KPI label="HC Calculado" value={695} unit="kg/d"/><KPI label="HC Real (Ecoriles)" value={2130} unit="kg/d"/>
+        <KPI label="Ratio Real/Calc" value={3.07} unit="x"/><KPI label="pH" value={7} unit=""/>
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════ FLOW OVERVIEW ═══════════════ */
+function FlowDiagram(){
+  return(
+    <svg viewBox="0 0 820 100" style={{width:"100%",background:"#060e16",borderRadius:8,border:"1px solid #1a2a3a",marginBottom:8}}>
+      <text x="410" y="14" textAnchor="middle" fill="#556677" fontSize="8" fontFamily={M}>TREN DE TRATAMIENTO — PTE CORDILLERA (MODELO)</text>
+      {[{x:15,w:110,label:"C.PRIMARIO",sub:"SST 8000→1250",c:"#4af"},{x:140,w:95,label:"MBBR 1",sub:"DBO 833→533",c:"#0af"},{x:250,w:95,label:"MBBR 2",sub:"DBO 533→373",c:"#0af"},{x:360,w:100,label:"AST",sub:"DBO 373→300",c:"#5a8aca"},{x:475,w:100,label:"CLAR. 2°",sub:"SST→200",c:"#6a8a9a"},{x:590,w:105,label:"CLORACIÓN",sub:"Cres 0,43",c:"#4aaa3a"}].map((b,i)=>(
+        <g key={i}><rect x={b.x} y="24" width={b.w} height="42" rx="4" fill="#0a1520" stroke={b.c} strokeWidth="1.2"/>
+        <text x={b.x+b.w/2} y="42" textAnchor="middle" fill={b.c} fontSize="7.5" fontWeight="700" fontFamily={M}>{b.label}</text>
+        <text x={b.x+b.w/2} y="56" textAnchor="middle" fill="#556" fontSize="6.5" fontFamily={M}>{b.sub}</text>
+        {i<5&&(<line x1={b.x+b.w+2} y1={45} x2={[140,250,360,475,590][i]-2} y2={45} stroke="#2a3a4a" strokeWidth="1.5" strokeDasharray="4 2"><animate attributeName="stroke-dashoffset" from="12" to="0" dur="1s" repeatCount="indefinite"/></line>)}</g>
+      ))}
+      <line x1="0" y1="45" x2="13" y2="45" stroke="#3a5a8a" strokeWidth="2" strokeDasharray="4 2"><animate attributeName="stroke-dashoffset" from="12" to="0" dur="0.8s" repeatCount="indefinite"/></line>
+      <line x1="697" y1="45" x2="730" y2="45" stroke="#2aea8a" strokeWidth="2" strokeDasharray="4 2"><animate attributeName="stroke-dashoffset" from="12" to="0" dur="0.8s" repeatCount="indefinite"/></line>
+      <text x="4" y="82" fill="#334" fontSize="7" fontFamily={M}>Q = 18.173 m³/d</text>
+      <text x="720" y="82" fill="#2a8a5a" fontSize="7" fontFamily={M}>EFLUENTE</text>
+      <rect x="140" y="74" width="320" height="20" rx="3" fill="#0a1a20" stroke="#0fc" strokeWidth="0.8" strokeDasharray="3 2"/>
+      <text x="300" y="88" textAnchor="middle" fill="#0fc" fontSize="6.5" fontFamily={M}>ALT. IFAS: MBBR₁+MBBR₂+AST → DBO 833→20 (η 97,6%)</text>
+    </svg>
+  );
+}
+
+/* ═══════════════ MAIN ═══════════════ */
+const TABS=[{id:"cp",label:"C. Primario",icon:"⬡"},{id:"mbbr",label:"MBBR",icon:"◎"},{id:"ast",label:"AST",icon:"◈"},{id:"ifas",label:"IFAS",icon:"◇"},{id:"desinf",label:"Desinfección",icon:"⊕"}];
+
+function Dashboard(){
+  const[tab,setTab]=useState("cp");
+  const[clock,setClock]=useState(new Date());
+  useEffect(()=>{const t=setInterval(()=>setClock(new Date()),1000);return()=>clearInterval(t);},[]);
+  return(
+    <div style={{fontFamily:M,background:"#060e16",color:"#c0d0e0",minHeight:"100vh"}}>
+      <div style={{background:"linear-gradient(180deg,#0a1a2a,#060e16)",borderBottom:"1px solid #1a2a3a",padding:"10px 14px",display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:8}}>
+        <div>
+          <div style={{fontSize:13,fontWeight:700,color:"#0af",letterSpacing:1}}>◆ SIMULACIÓN PTE CORDILLERA — CMPC</div>
+          <div style={{fontSize:8,color:"#445566",marginTop:2}}>Dashboard procesos unitarios | Modelos_Procesos__Intento.xlsx</div>
+        </div>
+        <div style={{textAlign:"right"}}>
+          <div style={{fontSize:11,color:"#0af",fontVariantNumeric:"tabular-nums"}}>{clock.toLocaleTimeString("es-CL")}</div>
+          <div style={{fontSize:8,color:"#445566"}}>TESIS PREGRADO — {clock.toLocaleDateString("es-CL")}</div>
+        </div>
+      </div>
+      <div style={{padding:"8px 12px"}}>
+        <FlowDiagram/>
+        <div style={{display:"flex",gap:4,marginBottom:10,flexWrap:"wrap"}}>
+          {TABS.map(t=>(<button key={t.id} onClick={()=>setTab(t.id)} style={{padding:"7px 14px",borderRadius:4,border:`1px solid ${tab===t.id?"#0af":"#1a2a3a"}`,background:tab===t.id?"rgba(0,170,255,0.1)":"transparent",color:tab===t.id?"#0af":"#556677",cursor:"pointer",fontSize:11,fontWeight:tab===t.id?700:400,transition:"all 0.2s",display:"flex",alignItems:"center",gap:5}}><span style={{fontSize:13}}>{t.icon}</span> {t.label}</button>))}
+        </div>
+        <div style={{animation:"fadeIn 0.3s ease"}} key={tab}>
+          {tab==="cp"&&<ClarificadorPrimario/>}
+          {tab==="mbbr"&&<MBBR/>}
+          {tab==="ast"&&<AST/>}
+          {tab==="ifas"&&<IFAS/>}
+          {tab==="desinf"&&<Desinfeccion/>}
+        </div>
+        <div style={{marginTop:14,padding:"6px 0",borderTop:"1px solid #1a2a3a",display:"flex",justifyContent:"space-between",flexWrap:"wrap",gap:6}}>
+          <div style={{fontSize:8,color:"#334455"}}><span style={{color:"#00e676"}}>●</span> OK &nbsp; <span style={{color:"#ffab00"}}>●</span> ALERTA &nbsp; <span style={{color:"#ff1744"}}>●</span> FUERA DE RANGO</div>
+          <div style={{fontSize:8,color:"#334455"}}>Fuente: AcquaExpert (2024) | Modelo Excel</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.render(<Dashboard/>, document.getElementById('root'));
+</script>
+</body>
+</html>
